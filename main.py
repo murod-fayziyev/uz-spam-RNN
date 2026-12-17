@@ -220,3 +220,27 @@ async def vault_check():
             out[name] = {"status": r.status_code, "error": None if r.status_code < 300 else r.text[:200]}
     out["ok"] = all(v["status"] < 300 for v in out.values())
     return out
+
+# --- TELEGRAM BOT ---
+from fastapi import Header
+
+WEBHOOK_SECRET = os.environ["WEBHOOK_SECRET"]
+
+@app.post("/telegram")
+def telegram(update: dict, x_telegram_bot_api_secret_token: str = Header(None)):
+    if x_telegram_bot_api_secret_token != WEBHOOK_SECRET:
+        raise HTTPException(status_code=403)
+
+    msg = update.get("message") or {}
+    text = (msg.get("text") or msg.get("caption") or "").strip()
+    if not text:
+        return {"ok": True}
+
+    if text.startswith("/start"):
+        javob = "Salom! Men Ogoh botman. Shubhali xabarni menga yuboring."
+    else:
+        r = predict_threat(MessageRequest(text=text))
+        belgi = "🚨" if r["is_threat"] else "✅"
+        javob = f"{belgi} {r['status']}\nXavf ehtimoli: {r['threat_probability']}%"
+
+    return {"method": "sendMessage", "chat_id": msg["chat"]["id"], "text": javob}
